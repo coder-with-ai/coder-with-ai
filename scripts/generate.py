@@ -533,22 +533,117 @@ def radar(d, W, th):
     label = "Share of public code, not skill level. " + (", ".join(f"{a} {pct(v)}" for a, v in zip(AXES, vals)) if has else caption)
     return svg(W, int(H), body, label, th, css)
 
+def wrap_sans(s, size, width, bold=False, max_lines=None):
+    """Conservative word-wrap for sans-serif text so lines never clip on the right."""
+    lines = [""]
+    for word in s.split():
+        cand = (lines[-1] + " " + word).strip()
+        if sum(W_.get(c, 580) for c in cand) * size / 1000 * (1.18 if bold else 1.14) <= width or not lines[-1]:
+            lines[-1] = cand
+        else:
+            lines.append(word)
+    if max_lines and len(lines) > max_lines:
+        lines = lines[:max_lines]
+        while len(lines[-1]) > 3 and sum(W_.get(c, 580) for c in lines[-1] + "…") * size / 1000 * (1.18 if bold else 1.14) > width:
+            lines[-1] = lines[-1].rsplit(" ", 1)[0] if " " in lines[-1] else lines[-1][:-1]
+        lines[-1] = lines[-1].rstrip(".,;: ") + "…"
+    return lines
+
 def project(p, W, idx, th):
+    """Unified Liquid Glass project card with dynamic outer running light and zero seams."""
+    narrow = W < 600
     inner = W - 64
-    title = wrap(p["name"], 24, inner-44, True)
-    body = icon("folder", 32, 32, 26, th, th["accent"]) + "".join(text(70, 52+32*j, l, 24, th["text"], weight=600) for j, l in enumerate(title))
-    y = 64 + 32*len(title)
-    prob = wrap(p["problem"], 18, inner)
-    body += "".join(text(32, y+28*j, l, 18, th["secondary"]) for j, l in enumerate(prob))
-    y += 28*len(prob)
+    title_sz = 22 if narrow else 28
+    desc_sz = 18 if narrow else 20
+    desc_lh = 27 if narrow else 30
+
+    title_lines = wrap_sans(p["name"], title_sz, inner - 116, bold=True, max_lines=2)
+    prob_lines = wrap_sans(p["problem"], desc_sz, inner - (12 if narrow else 24), bold=False, max_lines=4 if narrow else 3)
+    res_txt = p.get("result", "").lstrip(" -•·")
+    res_lines = wrap_sans(res_txt, 18, inner - 56, bold=True, max_lines=2) if res_txt else []
+
+    body = (
+        glass_icon(p["name"], 32, 30, 42, th, f"p{idx}", line_name="folder")
+        + "".join(text(86, 58 + (28 if narrow else 34) * j, ln, title_sz, th["text"], weight=700) for j, ln in enumerate(title_lines))
+        + f'<rect x="{W - 76}" y="34" width="44" height="28" rx="14" fill="{th["raised"]}" stroke="{th["border"]}"/>'
+        + text(W - 54, 54, f"{idx:02d}", 18, th["accent"], weight=600, anchor="middle")
+    )
+
+    y = 32 + max(42, (28 if narrow else 34) * len(title_lines)) + 18
+    tspans = "".join(
+        f'<tspan x="32" dy="{0 if j == 0 else desc_lh}">{escape(ln)}</tspan>'
+        for j, ln in enumerate(prob_lines)
+    )
+    body += f'<text x="32" y="{y + desc_sz}" font-size="{desc_sz}" fill="{th["secondary"]}">{tspans}</text>'
+    y += desc_lh * len(prob_lines) + 18
+
     if p.get("stack"):
-        lines = wrap(" · ".join(p["stack"]), 18, inner-32)
-        body += icon("code", 32, y-4, 20, th, th["secondary"]) + "".join(text(60, y+12+27*j, l, 18, th["secondary"]) for j, l in enumerate(lines))
-        y += 27*len(lines) + 20
-    res = wrap(p["result"], 18, inner, True) if p.get("result") else []
-    body += "".join(text(32, y+8+28*j, l, 18, th["text"], weight=600) for j, l in enumerate(res))
-    H = y + 28*len(res) + 24
-    return svg(W, H+12, card(0, 0, W, H, th), f"Project: {p['name']}. {p['problem']} {p.get('result', '')}", th)
+        cx, cy = 32, y
+        for tech in p["stack"]:
+            cw = round(sum(W_.get(c, 580) for c in tech) * 18 / 1000 * 1.12 + 28)
+            if cx + cw > W - 32 and cx > 32:
+                cx = 32
+                cy += 42
+            body += (
+                f'<rect x="{cx}" y="{cy}" width="{cw}" height="34" rx="17" fill="{th["raised"]}" stroke="{th["border"]}"/>'
+                + text(cx + cw / 2, cy + 23, tech, 18, th["text"], anchor="middle")
+            )
+            cx += cw + 8
+        y = cy + 34 + 18
+
+    if res_lines:
+        rh = 20 + 26 * len(res_lines)
+        body += f'<rect x="32" y="{y}" width="{inner}" height="{rh}" rx="14" fill="{th["raised"]}" stroke="{th["border"]}" stroke-opacity="0.7"/>'
+        body += icon("spark", 46, y + 12, 18, th, th["accent"])
+        body += "".join(text(72, y + 27 + 26 * j, ln, 18, th["text"], weight=600) for j, ln in enumerate(res_lines))
+        y += rh + 20
+
+    # Thin divider + integrated View code & Live demo buttons inside the card
+    has_repo, has_demo = bool(p.get("repo")), bool(p.get("demo"))
+    if has_repo or has_demo:
+        body += f'<line x1="32" y1="{y}" x2="{W - 32}" y2="{y}" stroke="{th["border"]}" stroke-width="1"/>'
+        y += 20
+        if narrow:
+            bw = inner
+            for kind, label, ic, is_primary in (("code", "View code", "code", False), ("demo", "Live demo", "globe", True)):
+                if (kind == "code" and not has_repo) or (kind == "demo" and not has_demo):
+                    continue
+                fill = "#0A84FF" if is_primary else ("rgba(255,255,255,0.08)" if th["name"] == "dark" else "rgba(29,29,31,0.05)")
+                stroke = "#0A84FF" if is_primary else ("rgba(255,255,255,0.24)" if th["name"] == "dark" else th["border"])
+                fg = "#FFFFFF" if is_primary else th["text"]
+                lw = sum(W_.get(c, 560) for c in label) * 18 / 1000 * 1.1
+                ix = 32 + (bw - (20 + 10 + lw)) / 2
+                body += (
+                    f'<rect x="32" y="{y}" width="{bw}" height="48" rx="14" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
+                    + icon(ic, ix, y + 14, 20, th, fg)
+                    + text(ix + 30, y + 30, label, 18, fg, weight=600)
+                )
+                y += 58
+            y += 14
+        else:
+            gap = 16
+            bw = (inner - gap) / 2 if (has_repo and has_demo) else inner
+            bx = 32
+            for kind, label, ic, is_primary in (("code", "View code", "code", False), ("demo", "Live demo", "globe", True)):
+                if (kind == "code" and not has_repo) or (kind == "demo" and not has_demo):
+                    continue
+                fill = "#0A84FF" if is_primary else ("rgba(255,255,255,0.08)" if th["name"] == "dark" else "rgba(29,29,31,0.05)")
+                stroke = "#0A84FF" if is_primary else ("rgba(255,255,255,0.24)" if th["name"] == "dark" else th["border"])
+                fg = "#FFFFFF" if is_primary else th["text"]
+                lw = sum(W_.get(c, 560) for c in label) * 20 / 1000 * 1.1
+                ix = bx + (bw - (20 + 10 + lw)) / 2
+                body += (
+                    f'<rect x="{bx}" y="{y}" width="{bw}" height="52" rx="16" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
+                    + icon(ic, ix, y + 16, 20, th, fg)
+                    + text(ix + 30, y + 33, label, 20, fg, weight=600)
+                )
+                bx += bw + gap
+            y += 52 + 28
+    else:
+        y += 12
+
+    H = y
+    return svg(W, H + 12, card(0, 0, W, H, th, key=f"p{idx}", delay=idx) + body, f"Project: {p['name']}. {p['problem']} {res_txt}", th)
 
 # ---------- data maths (unchanged) ----------
 def streaks(days):
@@ -877,12 +972,8 @@ def build(cfg, d, out):
         md.append(title("projects", "Projects"))
     for i, p in enumerate(projects, 1):
         repo, demo = url(p.get("repo", "")), url(p.get("demo", ""))
-        c = pic(f"project-{i}", lambda W, th: project(p, W, i, th), f"{p['name']}: {p['problem']} {p.get('result', '')}")
+        c = pic(f"project-{i:02d}", lambda W, th, p=p, i=i: project(p, W, i, th), f"{p['name']}: {p['problem']} {p.get('result', '')}")
         md.append(f'<a href="{escape(repo or demo)}">{c}</a>' if repo or demo else c)
-        row = ([btn(f"code-{i}", "View code", "code", repo)] if repo else []) + ([btn(f"demo-{i}", "Live demo", "globe", demo)] if demo else [])
-        plain = [f'<a href="{escape(h)}">{escape(p["name"])}: {t}</a>' for h, t in ((repo, "code"), (demo, "demo")) if h]
-        if row:
-            md.append('<p align="center">' + " ".join(row) + "<br>" + " · ".join(plain) + "</p>")
     total = f"{year_total(d['days']):,} contributions in the last 52 weeks" if d["days"] else "awaiting first data run"
     md += [title("activity", "Activity"),
            pic("city", lambda W, th: city(d, W, th), f"Isometric night skyline of weekly contributions: {total}."),
