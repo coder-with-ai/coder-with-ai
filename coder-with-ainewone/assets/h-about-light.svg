@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 96" width="880" height="96" role="img" aria-label="About"><title>About</title><style>text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+.serif{font-family:'Times New Roman',Tinos,serif}
+.r{animation:rise .6s cubic-bezier(0.22,1,0.36,1) backwards}
+.run{animation:run 7s linear infinite}
+@keyframes run{to{stroke-dashoffset:-100}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes draw{from{stroke-dashoffset:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs><radialGradient id="g1"><stop stop-color="#5E5CE6" stop-opacity="0.10"/><stop offset="1" stop-color="#5E5CE6" stop-opacity="0"/></radialGradient><radialGradient id="g2"><stop stop-color="#64D2FF" stop-opacity="0.10"/><stop offset="1" stop-color="#64D2FF" stop-opacity="0"/></radialGradient><linearGradient id="herograd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5E5CE6" stop-opacity="0.14"/><stop offset="0.5" stop-color="#0071E3" stop-opacity="0.06"/><stop offset="1" stop-color="#64D2FF" stop-opacity="0.14"/></linearGradient><linearGradient id="runlight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#64D2FF"/><stop offset="0.5" stop-color="#0071E3"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient><filter id="shadow" x="-.08" y="-.08" width="1.16" height="1.24"><feDropShadow dy="4" stdDeviation="6" flood-color="#1D1D1F" flood-opacity="0.08"/></filter></defs><text x="0" y="80" font-size="32" fill="#1D1D1F" font-weight="700" class="serif">About</text></svg>

@@ -1,0 +1,85 @@
+{
+  "name": "Anuj Saini",
+  "username": "coder-with-ai",
+  "links": {
+    "portfolio": "",
+    "resume": "",
+    "linkedin": "https://www.linkedin.com/in/anuj-saini-2b253837b",
+    "email": "",
+    "leetcode": ""
+  },
+  "projects": [
+    {
+      "name": "PathCareSync AI - Adaptive Care Intelligence",
+      "problem": "Bridging the gap between hospital discharge and long-term disease management. PathCareSync AI models a patient's expected care journey, detects when reality drifts from it, and helps the care team intelligently close the gap.",
+      "stack": [
+        "FastAPI",
+        "Azure",
+        "SQL Server"
+      ],
+      "result": " - Improved patient outcomes and reduced hospital readmissions",
+      "repo": "https://github.com/coder-with-ai/PathSyncCare-AI-.git",
+      "demo": "path-sync-care-ai-cyan.vercel.app"
+    },
+    {
+      "name": "",
+      "problem": "",
+      "stack": [],
+      "result": "",
+      "repo": "",
+      "demo": ""
+    },
+    {
+      "name": "",
+      "problem": "",
+      "stack": [],
+      "result": "",
+      "repo": "",
+      "demo": ""
+    }
+  ],
+  "stack": {
+    "Languages": [
+      "Python",
+      "C",
+      "C++",
+      "Java",
+      "JavaScript",
+      "HTML"
+    ],
+    "Cloud, DevOps & OS": [
+      "Azure",
+      "Docker",
+      "Kubernetes",
+      "Linux"
+    ],
+    "AI / ML": [
+      "NumPy",
+      "Pandas"
+    ],
+    "Frameworks": [
+      "Flask",
+      "Node.js",
+      "Tailwind"
+    ],
+    "Databases": [
+      "MySQL"
+    ],
+    "Tools": [
+      "Git",
+      "GitHub"
+    ],
+    "Learning now": [
+      "Generative AI",
+      "Azure integrations",
+      "Cybersecurity"
+    ]
+  },
+  "about": {
+    "Who I am": "2nd-year AI & ML Engineering undergraduate working in Python, C, C++ and Azure.",
+    "Now exploring": "Generative AI, Azure integrations and cybersecurity.",
+    "How I work": "Build, break, and rebuild.",
+    "What I want": "To join an innovative tech team and bring practical GenAI experience."
+  },
+  "intro": "Second-year undergraduate, ready to join an innovative tech team."
+}
