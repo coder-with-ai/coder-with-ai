@@ -66,7 +66,8 @@ W_ = {**dict.fromkeys("ijlt.,:;·' ", 265), **dict.fromkeys("fr-()I!", 335), **d
       "M": 889, "W": 944, "+": 564}
 
 def tw(s, size, bold=False):
-    return sum(W_.get(c, 500) for c in s) * size / 1000 * (1.08 if bold else 1.02)
+    # 10% safety margin so wrapped text never clips or touches an edge
+    return sum(W_.get(c, 540) for c in s) * size / 1000 * (1.16 if bold else 1.10)
 
 def wrap(s, size, width, bold=False):
     lines = [""]
@@ -247,8 +248,7 @@ LINE_ICONS = {
 
 # ---------- sections ----------
 def heading(title, W, th):
-    # 64px top breathing room before section heading
-    return svg(W, 96, text(0, 80, title, 32, th["text"], weight=700, serif=True), title, th)
+    return svg(W, 56, text(0, 42, title, 32, th["text"], weight=700, serif=True), title, th)
 
 def hero(cfg, W, th):
     narrow = W < 600
@@ -436,47 +436,60 @@ def developer(W, th):
     return svg(W, H + 12, card(0, 0, W, H, th, under=under), label, th, css)
 
 def about(cfg, W, th):
-    cols = 1 if W < 600 else 2
-    w = (W - 24*(cols-1)) // cols
+    narrow = W < 600
+    pad = 24 if narrow else 32
+    cols = 1 if narrow else 2
+    gap = 20 if narrow else 24
+    w = (W - gap*(cols-1)) // cols
+    body_sz = 22 if narrow else 20
+    lh = 32 if narrow else 30
     tiles = list(cfg["about"].items())
-    wrapped = [wrap(v, 18, w-64) for _, v in tiles]
+    wrapped = [wrap_sans(v, body_sz, w - 2*pad) for _, v in tiles]
     body, y = "", 0
     for row in range(0, len(tiles), cols):
-        h = 112 + 28*max(len(l) for l in wrapped[row:row+cols])
+        h = pad + 56 + lh*max(len(l) for l in wrapped[row:row+cols]) + pad - 10
         for i in range(row, min(row+cols, len(tiles))):
-            x = (i % cols)*(w+24)
-            t = card(x, y, w, h, th, i) + icon(["user", "compass", "cycle", "target"][i % 4], x+32, y+32, 24, th, th["accent"])
-            t += text(x+68, y+51, tiles[i][0], 22, th["text"], weight=600)
-            t += "".join(text(x+32, y+92+28*j, l, 18, th["secondary"]) for j, l in enumerate(wrapped[i]))
+            x = (i % cols)*(w+gap)
+            t = card(x, y, w, h, th, i) + icon(["user", "compass", "cycle", "target"][i % 4], x+pad, y+pad, 24, th, th["accent"])
+            t += text(x+pad+34, y+pad+20, tiles[i][0], 26, th["text"], weight=600)
+            t += "".join(text(x+pad, y+pad+56+lh*j, l, body_sz, th["secondary"]) for j, l in enumerate(wrapped[i]))
             body += rise(t, i)
-        y += h + 24
-    return svg(W, y-12, body, "About: " + " ".join(f"{k}: {v}" for k, v in tiles), th)
+        y += h + gap
+    return svg(W, y - gap + 12, body, "About: " + " ".join(f"{k}: {v}" for k, v in tiles), th)
 
 def stack(cfg, W, th):
     """Equal neutral tiles on one column grid, no outer box."""
-    cols, gap = (3, 16) if W < 600 else (6, 24)
+    narrow = W < 600
+    cols, gap = (4, 12) if narrow else (6, 24)
     w = (W - gap*(cols-1)) / cols
+    tile_h = 84 if narrow else 108
+    row_step = tile_h + (12 if narrow else 16)
+    ico_sz = 32 if narrow else 46
+    label_sz = 22 if narrow else 18
     body, col, y, rowh, n = "", 0, 0, 0, 0
     for group, items in cfg["stack"].items():
         learning = group == "Learning now"
-        span = (cols if W < 600 else 2) if learning else 1
+        span = 2 if learning else 1
         per_row = cols // span
         rows = math.ceil(len(items)/per_row)
         used = min(len(items), per_row)*span
-        need = max(used, math.ceil((tw(group, 22, True)+8)/(w+gap)))
+        need = max(used, math.ceil((tw(group, 26, True)+8)/(w+gap)))
         if col and (col + need > cols or learning):
             col, y, rowh = 0, y + rowh, 0
-        body += text(col*(w+gap), y+30, group, 22, th["text"], weight=600)
+        body += text(col*(w+gap), y+28, group, 26, th["text"], weight=600)
         for j, name in enumerate(items):
             x = (col + (j % per_row)*span)*(w+gap)
-            ty = y + 48 + (j//per_row)*(104+16)
+            ty = y + 42 + (j//per_row)*row_step
             tile_w = w*span + gap*(span-1)
-            t = card(round(x, 1), ty, round(tile_w, 1), 108, th, n, r=20, delay=n)
-            t += glass_icon(name, x + tile_w/2 - 23, ty+14, 46, th, n, line_name="compass" if learning else None)
-            t += text(x + tile_w/2, ty+88, name, 18, th["text"], anchor="middle")
+            tile_lbl_sz = label_sz
+            if narrow and span == 1 and tw(name, label_sz) > tile_w - 6:
+                tile_lbl_sz = 18
+            t = card(round(x, 1), ty, round(tile_w, 1), tile_h, th, n, r=18 if narrow else 20, delay=n)
+            t += glass_icon(name, x + tile_w/2 - ico_sz/2, ty + (8 if narrow else 14), ico_sz, th, n, line_name="compass" if learning else None)
+            t += text(x + tile_w/2, ty + (68 if narrow else 88), name, tile_lbl_sz, th["text"], anchor="middle")
             body += rise(t, n % 12)
             n += 1
-        col, rowh = col + need, max(rowh, 48 + rows*124 + 12)
+        col, rowh = col + need, max(rowh, 42 + rows*row_step + 10)
         if learning or col >= cols:
             col, y, rowh = 0, y + rowh, 0
     return svg(W, y + rowh, body, "Tech stack. " + " ".join(f"{k}: {', '.join(v)}." for k, v in cfg["stack"].items()), th)
@@ -494,9 +507,11 @@ def pct(v):
 
 def radar(d, W, th):
     narrow = W < 600
-    R = 92 if narrow else 148
-    cx, cy = W/2, 128 + R
-    H = cy + R + (160 if narrow else 136)
+    pad = 24 if narrow else 32
+    R = 96 if narrow else 170
+    label_sz = 22 if narrow else 18
+    cx, cy = W/2, (132 if narrow else 136) + R
+    H = cy + R + (164 if narrow else 140)
     vals, other = shares(d["languages"])
     has = bool(d["languages"])
     def at(i, r):
@@ -504,14 +519,14 @@ def radar(d, W, th):
         return cx + r*math.cos(a), cy + r*math.sin(a)
     poly = lambda rs: "M" + "L".join("%.1f %.1f" % at(i, r) for i, r in enumerate(rs)) + "Z"
     rings = "".join(f'<path d="{poly([R*math.sqrt(q)]*6)}" fill="none" stroke="{th["grid"]}"/>' for q in (.1, .25, .5, 1))
-    body = card(0, 0, W, H-8, th) + text(32, 56, "Language radar", 24, th["text"], weight=600)
+    body = card(0, 0, W, H-8, th) + text(pad, 52, "Language radar", 26, th["text"], weight=600)
     body += f'<g class="rg">{rings}</g>'
     body += "".join(f'<path class="ax" pathLength="1" d="M{cx} {cy}L%.1f %.1f" stroke="{th["grid"]}"/>' % at(i, R) for i in range(6))
     for i, (name, v) in enumerate(zip(AXES, vals)):
-        x, y = at(i, R + 18)
+        x, y = at(i, R + (10 if narrow else 18))
         anchor = "middle" if i in (0, 3) else "start" if i < 3 else "end"
-        dy = {0: -22, 3: 18}.get(i, 0)
-        body += text(x, y+dy, name, 18, th["secondary"], anchor=anchor) + text(x, y+dy+22, pct(v) if has else "—", 18, th["accent"], weight=600, anchor=anchor)
+        dy = {0: -26 if narrow else -22, 3: 22 if narrow else 18}.get(i, 0)
+        body += text(x, y+dy, name, label_sz, th["secondary"], anchor=anchor) + text(x, y+dy+(24 if narrow else 22), pct(v) if has else "—", label_sz, th["accent"], weight=600, anchor=anchor)
     if has:
         rs = [R*math.sqrt(v) for v in vals]
         body += f'<path class="pg" d="{poly(rs)}" fill="{th["accent"]}" fill-opacity=".16"/>'
@@ -522,10 +537,10 @@ def radar(d, W, th):
     if has and other > .0005:
         extra = f"Other languages: {pct(other)}"
         if narrow:
-            body += text(cx, H-62, extra, 18, th["secondary"], anchor="middle")
+            body += text(cx, H-66, extra, label_sz, th["secondary"], anchor="middle")
         else:
             caption += f" · {extra}"
-    body += text(cx, H-34, caption, 18, th["secondary"], anchor="middle")
+    body += text(cx, H-34, caption, label_sz, th["secondary"], anchor="middle")
     origin = f"transform-origin:{cx}px {cy}px"
     css = (f".rg{{animation:fade .6s {EASE} backwards}}.ax{{stroke-dasharray:1;animation:draw .6s {EASE} .3s backwards}}"
            f".pg{{{origin};animation:pg .6s {EASE} .6s backwards}}@keyframes pg{{from{{transform:scale(0)}}}}"
@@ -552,57 +567,62 @@ def wrap_sans(s, size, width, bold=False, max_lines=None):
 def project(p, W, idx, th):
     """Unified Liquid Glass project card with dynamic outer running light and zero seams."""
     narrow = W < 600
-    inner = W - 64
-    title_sz = 22 if narrow else 28
-    desc_sz = 18 if narrow else 20
-    desc_lh = 27 if narrow else 30
+    pad = 24 if narrow else 32
+    inner = W - 2*pad
+    title_sz = 26
+    desc_sz = 22 if narrow else 20
+    desc_lh = 32 if narrow else 30
+    chip_sz = 22 if narrow else 18
+    res_sz = 22 if narrow else 20
 
-    title_lines = wrap_sans(p["name"], title_sz, inner - 116, bold=True, max_lines=2)
-    prob_lines = wrap_sans(p["problem"], desc_sz, inner - (12 if narrow else 24), bold=False, max_lines=4 if narrow else 3)
+    title_lines = wrap_sans(p["name"], title_sz, inner - 110, bold=True, max_lines=None if narrow else 2)
+    prob_lines = wrap_sans(p["problem"], desc_sz, inner - (8 if narrow else 16), bold=False, max_lines=None if narrow else 3)
     res_txt = p.get("result", "").lstrip(" -•·")
-    res_lines = wrap_sans(res_txt, 18, inner - 56, bold=True, max_lines=2) if res_txt else []
+    res_lines = wrap_sans(res_txt, res_sz, inner - 56, bold=True, max_lines=None if narrow else 2) if res_txt else []
 
     body = (
-        glass_icon(p["name"], 32, 30, 42, th, f"p{idx}", line_name="folder")
-        + "".join(text(86, 58 + (28 if narrow else 34) * j, ln, title_sz, th["text"], weight=700) for j, ln in enumerate(title_lines))
-        + f'<rect x="{W - 76}" y="34" width="44" height="28" rx="14" fill="{th["raised"]}" stroke="{th["border"]}"/>'
-        + text(W - 54, 54, f"{idx:02d}", 18, th["accent"], weight=600, anchor="middle")
+        glass_icon(p["name"], pad, pad - 2, 42, th, f"p{idx}", line_name="folder")
+        + "".join(text(pad + 54, pad + 26 + 32 * j, ln, title_sz, th["text"], weight=700) for j, ln in enumerate(title_lines))
+        + f'<rect x="{W - pad - 48}" y="{pad + 2}" width="48" height="30" rx="15" fill="{th["raised"]}" stroke="{th["border"]}"/>'
+        + text(W - pad - 24, pad + 23, f"{idx:02d}", chip_sz, th["accent"], weight=600, anchor="middle")
     )
 
-    y = 32 + max(42, (28 if narrow else 34) * len(title_lines)) + 18
+    y = pad + max(42, 32 * len(title_lines)) + 16
     tspans = "".join(
-        f'<tspan x="32" dy="{0 if j == 0 else desc_lh}">{escape(ln)}</tspan>'
+        f'<tspan x="{pad}" dy="{0 if j == 0 else desc_lh}">{escape(ln)}</tspan>'
         for j, ln in enumerate(prob_lines)
     )
-    body += f'<text x="32" y="{y + desc_sz}" font-size="{desc_sz}" fill="{th["secondary"]}">{tspans}</text>'
-    y += desc_lh * len(prob_lines) + 18
+    body += f'<text x="{pad}" y="{y + desc_sz}" font-size="{desc_sz}" fill="{th["secondary"]}">{tspans}</text>'
+    y += desc_lh * len(prob_lines) + 16
 
     if p.get("stack"):
-        cx, cy = 32, y
+        cx, cy = pad, y
+        ch = 38 if narrow else 34
         for tech in p["stack"]:
-            cw = round(sum(W_.get(c, 580) for c in tech) * 18 / 1000 * 1.12 + 28)
-            if cx + cw > W - 32 and cx > 32:
-                cx = 32
-                cy += 42
+            cw = round(sum(W_.get(c, 580) for c in tech) * chip_sz / 1000 * 1.12 + 28)
+            if cx + cw > W - pad and cx > pad:
+                cx = pad
+                cy += ch + 8
             body += (
-                f'<rect x="{cx}" y="{cy}" width="{cw}" height="34" rx="17" fill="{th["raised"]}" stroke="{th["border"]}"/>'
-                + text(cx + cw / 2, cy + 23, tech, 18, th["text"], anchor="middle")
+                f'<rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="{ch//2}" fill="{th["raised"]}" stroke="{th["border"]}"/>'
+                + text(cx + cw / 2, cy + (26 if narrow else 23), tech, chip_sz, th["text"], anchor="middle")
             )
             cx += cw + 8
-        y = cy + 34 + 18
+        y = cy + ch + 18
 
     if res_lines:
-        rh = 20 + 26 * len(res_lines)
-        body += f'<rect x="32" y="{y}" width="{inner}" height="{rh}" rx="14" fill="{th["raised"]}" stroke="{th["border"]}" stroke-opacity="0.7"/>'
-        body += icon("spark", 46, y + 12, 18, th, th["accent"])
-        body += "".join(text(72, y + 27 + 26 * j, ln, 18, th["text"], weight=600) for j, ln in enumerate(res_lines))
-        y += rh + 20
+        rlh = 30 if narrow else 28
+        rh = 20 + rlh * len(res_lines)
+        body += f'<rect x="{pad}" y="{y}" width="{inner}" height="{rh}" rx="14" fill="{th["raised"]}" stroke="{th["border"]}" stroke-opacity="0.7"/>'
+        body += icon("spark", pad + 14, y + 13, 18, th, th["accent"])
+        body += "".join(text(pad + 40, y + 30 + rlh * j, ln, res_sz, th["text"], weight=600) for j, ln in enumerate(res_lines))
+        y += rh + 18
 
     # Thin divider + integrated View code & Live demo buttons inside the card
     has_repo, has_demo = bool(p.get("repo")), bool(p.get("demo"))
     if has_repo or has_demo:
-        body += f'<line x1="32" y1="{y}" x2="{W - 32}" y2="{y}" stroke="{th["border"]}" stroke-width="1"/>'
-        y += 20
+        body += f'<line x1="{pad}" y1="{y}" x2="{W - pad}" y2="{y}" stroke="{th["border"]}" stroke-width="1"/>'
+        y += 18
         if narrow:
             bw = inner
             for kind, label, ic, is_primary in (("code", "View code", "code", False), ("demo", "Live demo", "globe", True)):
@@ -611,36 +631,36 @@ def project(p, W, idx, th):
                 fill = "#0A84FF" if is_primary else ("rgba(255,255,255,0.08)" if th["name"] == "dark" else "rgba(29,29,31,0.05)")
                 stroke = "#0A84FF" if is_primary else ("rgba(255,255,255,0.24)" if th["name"] == "dark" else th["border"])
                 fg = "#FFFFFF" if is_primary else th["text"]
-                lw = sum(W_.get(c, 560) for c in label) * 18 / 1000 * 1.1
-                ix = 32 + (bw - (20 + 10 + lw)) / 2
+                lw = sum(W_.get(c, 560) for c in label) * 22 / 1000 * 1.1
+                ix = pad + (bw - (20 + 10 + lw)) / 2
                 body += (
-                    f'<rect x="32" y="{y}" width="{bw}" height="48" rx="14" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
-                    + icon(ic, ix, y + 14, 20, th, fg)
-                    + text(ix + 30, y + 30, label, 18, fg, weight=600)
+                    f'<rect x="{pad}" y="{y}" width="{bw}" height="52" rx="14" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
+                    + icon(ic, ix, y + 16, 20, th, fg)
+                    + text(ix + 30, y + 33, label, 22, fg, weight=600)
                 )
-                y += 58
-            y += 14
+                y += 62
+            y += pad - 10
         else:
             gap = 16
             bw = (inner - gap) / 2 if (has_repo and has_demo) else inner
-            bx = 32
+            bx = pad
             for kind, label, ic, is_primary in (("code", "View code", "code", False), ("demo", "Live demo", "globe", True)):
                 if (kind == "code" and not has_repo) or (kind == "demo" and not has_demo):
                     continue
                 fill = "#0A84FF" if is_primary else ("rgba(255,255,255,0.08)" if th["name"] == "dark" else "rgba(29,29,31,0.05)")
                 stroke = "#0A84FF" if is_primary else ("rgba(255,255,255,0.24)" if th["name"] == "dark" else th["border"])
                 fg = "#FFFFFF" if is_primary else th["text"]
-                lw = sum(W_.get(c, 560) for c in label) * 20 / 1000 * 1.1
+                lw = sum(W_.get(c, 560) for c in label) * 18 / 1000 * 1.1
                 ix = bx + (bw - (20 + 10 + lw)) / 2
                 body += (
                     f'<rect x="{bx}" y="{y}" width="{bw}" height="52" rx="16" fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
                     + icon(ic, ix, y + 16, 20, th, fg)
-                    + text(ix + 30, y + 33, label, 20, fg, weight=600)
+                    + text(ix + 30, y + 33, label, 18, fg, weight=600)
                 )
                 bx += bw + gap
-            y += 52 + 28
+            y += 52 + pad
     else:
-        y += 12
+        y += pad - 12
 
     H = y
     return svg(W, H + 12, card(0, 0, W, H, th, key=f"p{idx}", delay=idx) + body, f"Project: {p['name']}. {p['problem']} {res_txt}", th)
@@ -682,6 +702,8 @@ def plural(n, word):
 
 def city(d, W, th):
     narrow = W < 600
+    pad = 24 if narrow else 32
+    label_sz = 22 if narrow else 18
     weeks, window = year_window(d["days"])
     has = bool(weeks)
     shown = 26 if narrow else 52
@@ -689,7 +711,6 @@ def city(d, W, th):
     totals = [sum(c) for _, c in weeks]
     peak = max(totals)
     best = max(range(shown), key=lambda i: totals[i])
-    pad = 32
     gap = 2.5
     bw = (W - 2*pad - gap*(shown-1)) / shown
     a, b = bw/2, bw/4
@@ -708,7 +729,7 @@ def city(d, W, th):
         if not n:
             scene += f'<path d="{P((x-a,y-b),(x,y),(x+a,y-b),(x,y-2*b))}" fill="{th["raised"]}" stroke="{th["border"]}" stroke-dasharray="2 2"/>'
             continue
-        h = maxh*n/peak
+        h = maxh * math.sqrt(n / peak)
         delay = int(i*1100/shown)  # last building finishes before 1.8s
         g = (f'<path d="{P((x-a,y-b),(x,y),(x,y-h),(x-a,y-b-h))}" fill="{th["grid"]}"/>'
              f'<path d="{P((x,y),(x+a,y-b),(x+a,y-b-h),(x,y-h))}" fill="{th["raised"]}" stroke="{th["border"]}" stroke-width=".5"/>'
@@ -734,28 +755,31 @@ def city(d, W, th):
         x = pad + a + best*(bw+gap)
         top = ground - maxh - b
         label = f"{weeks[best][0]:%d %b} · {plural(peak, 'contribution')}"
-        half = tw(label, 18)/2
+        half = tw(label, label_sz, True)/2
         lx = min(max(x, pad+half), W-pad-half)
         marker = (f'<g class="w" style="animation-delay:1500ms"><path d="M{x:.1f} {top:.1f}v-12" stroke="{th["secondary"]}"/>'
                   f'<circle cx="{x:.1f}" cy="{top-14:.1f}" r="10" fill="url(#beam)"/><circle cx="{x:.1f}" cy="{top-14:.1f}" r="3" fill="{th["accent"]}"/>'
-                  + text(lx, top-34, label, 18, th["text"], weight=600, anchor="middle") + "</g>")
+                  + text(lx, top-34, label, label_sz, th["text"], weight=600, anchor="middle") + "</g>")
     months, last = "", -99
+    min_gap = 56 if narrow else 40
     for i, (start, _) in enumerate(weeks):
         if not start:
             continue
         end = start + dt.timedelta(days=6)
         if end.day <= 7:  # the week holding the 1st
             x = pad + a + i*(bw+gap)
-            if x - last >= 40:
-                months += text(min(max(x, pad+16), W-pad-16), ground+44, end.strftime("%b"), 18, th["secondary"], anchor="middle")
+            if x - last >= min_gap:
+                months += text(min(max(x, pad+22), W-pad-22), ground+44, end.strftime("%b"), label_sz, th["secondary"], anchor="middle")
                 last = x
     total = sum(c for _, c in window)
     longest = streaks(window)[1]
     summary = f"{plural(total, 'contribution')} · longest streak {plural(longest, 'day')}" if has else "Awaiting first data run"
-    head = text(32, 56, "Contribution City", 24, th["text"], weight=600) + text(32, 86, summary, 18, th["secondary"])
-    ly = ground + 86
+    sum_lines = wrap_sans(summary, label_sz, W - 2*pad) if narrow else [summary]
+    head = text(pad, pad+24, "Contribution City", 26, th["text"], weight=600)
+    head += "".join(text(pad, pad+56+28*j, ln, label_sz, th["secondary"]) for j, ln in enumerate(sum_lines))
+    ly = ground + 86 + (28 * (len(sum_lines) - 1))
     legend = [
-        ("Height: weekly contributions", th["muted_fill"]),
+        ("Height: √ weekly contributions", th["muted_fill"]),
         ("Lit windows: active days", th["accent"]),
         ("Peak: busiest week", th["accent"]),
         ("Dashed lot: no activity yet", th["border"]),
@@ -763,18 +787,18 @@ def city(d, W, th):
     leg = ""
     if narrow:
         for i, (s, col) in enumerate(legend):
-            y = ly + i*32
-            leg += f'<rect x="{pad}" y="{y-11}" width="10" height="10" rx="2" fill="{col}"/>'
-            leg += text(pad+20, y, s, 18, th["secondary"])
-        H = ly + len(legend)*32 + 32
-        leg += text(pad, H-24, "Showing the last 26 weeks", 18, th["secondary"])
-        H += 16
+            y = ly + i*34
+            leg += f'<rect x="{pad}" y="{y-12}" width="10" height="10" rx="2" fill="{col}"/>'
+            leg += text(pad+20, y, s, label_sz, th["secondary"])
+        H = ly + len(legend)*34 + 32
+        leg += text(pad, H-24, "Showing the last 26 weeks", label_sz, th["secondary"])
+        H += pad - 8
     else:
         for i, (s, col) in enumerate(legend):
             x = pad + (i % 2)*((W-2*pad)//2)
             y = ly + (i//2)*32
             leg += f'<rect x="{x}" y="{y-11}" width="10" height="10" rx="2" fill="{col}"/>'
-            leg += text(x+20, y, s, 18, th["secondary"])
+            leg += text(x+20, y, s, label_sz, th["secondary"])
         H = ly + 72
     defs = (f'<linearGradient id="fadeout" gradientUnits="userSpaceOnUse" x1="0" y1="{ground}" x2="0" y2="{ground+24}"><stop stop-color="{th["secondary"]}" stop-opacity=".15"/><stop offset="1" stop-color="{th["secondary"]}" stop-opacity="0"/></linearGradient>'
             f'<radialGradient id="beam"><stop stop-color="{th["accent"]}" stop-opacity=".45"/><stop offset="1" stop-color="{th["accent"]}" stop-opacity="0"/></radialGradient>')
@@ -805,24 +829,28 @@ def monotone(pts):
 
 def area(d, W, th):
     narrow = W < 600
+    pad = 24 if narrow else 32
+    label_sz = 22 if narrow else 18
     H, data = 392, months12(d["days"])
     if narrow:
         data = data[-6:]
-    body = card(0, 0, W, H, th) + text(32, 56, "Monthly activity", 24, th["text"], weight=600)
+    body = card(0, 0, W, H, th) + text(pad, pad+24, "Monthly activity", 26, th["text"], weight=600)
     css, label = "", "Monthly contributions: awaiting first data run"
     if not data:
-        body += text(W/2, 210, "Awaiting first data run", 18, th["secondary"], anchor="middle")
+        body += text(W/2, 210, "Awaiting first data run", label_sz, th["secondary"], anchor="middle")
         return svg(W, H+12, body, label, th)
-    body += text(32, 86, "Last 6 months" if narrow else "Last 52 weeks", 18, th["secondary"])
-    L, R, T, B = 80, W-48, 152, 304
+    body += text(pad, pad+56, "Last 6 months" if narrow else "Last 52 weeks", label_sz, th["secondary"])
+    L, R, T, B = (68 if narrow else 80), W - (32 if narrow else 48), 152, 304
     peak = max(v for _, v in data)
-    step = 1
-    while step*2 < peak:
-        step = step*5//2 if str(step)[0] == "2" else step*2
-    top = step*2
+    raw_top = max(peak * 1.12, 2)
+    mag = 10 ** max(int(math.floor(math.log10(raw_top))) - 1, 0)
+    top = int(math.ceil(raw_top / mag) * mag)
+    if top % 2:
+        top += 1
+    step = top // 2
     for v in (0, step, top):
         y = B - (B-T)*v/top
-        body += f'<path d="M{L-24} {y:.1f}H{R+16}" stroke="{th["grid"]}" stroke-opacity=".7"/>' + text(L-32, y+6, str(v), 18, th["secondary"], anchor="end")
+        body += f'<path d="M{L-16} {y:.1f}H{R+12}" stroke="{th["grid"]}" stroke-opacity=".7"/>' + text(L-24, y+7, str(v), label_sz, th["secondary"], anchor="end")
     pts = [(L + i*(R-L)/max(len(data)-1, 1), B - (B-T)*v/top) for i, (_, v) in enumerate(data)]
     if len(pts) > 1:
         segs = monotone(pts)
@@ -835,15 +863,15 @@ def area(d, W, th):
         body += f'<path class="af" d="M{pts[-2][0]:.1f} {pts[-2][1]:.1f}{segs[-1]}" fill="none" stroke="{th["accent"]}" stroke-width="2.5" stroke-dasharray="6 6"/>'
     best = max(range(len(data)), key=lambda i: data[i][1])
     for i, ((key, v), (x, y)) in enumerate(zip(data, pts)):
-        mark = text(x, y-12, str(v), 18, th["text"], weight=600 if i == best else 400, anchor="middle")
+        mark = text(x, y-12, str(v), label_sz, th["text"], weight=600 if i == best else 400, anchor="middle")
         mark += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{5 if i == best else 3.5}" fill="{th["accent"] if i == best else th["text"]}"/>'
         if i == best and peak:
-            mark += text(x, y-34, "Peak", 18, th["accent"], italic=True, anchor="middle")
+            mark += text(x, y-36, "Peak", label_sz, th["accent"], italic=True, anchor="middle")
         body += f'<g class="af" style="animation-delay:{900+i*40}ms">{mark}</g>'
-        body += text(x, B+32, f"{dt.date.fromisoformat(key+'-01'):%b}", 18, th["secondary"], anchor="middle")
+        body += text(x, B+34, f"{dt.date.fromisoformat(key+'-01'):%b}", label_sz, th["secondary"], anchor="middle")
         if i == 0 and not narrow and year_window(d["days"])[1][0][0][8:] != "01":
-            body += text(x, B+56, "part", 18, th["secondary"], italic=True, anchor="middle")
-    body += text(R+16, B+56, "to date", 18, th["secondary"], italic=True, anchor="end")
+            body += text(x, B+58, "part", label_sz, th["secondary"], italic=True, anchor="middle")
+    body += text(R+12, B+58, "to date", label_sz, th["secondary"], italic=True, anchor="end")
     css = f".ln{{stroke-dasharray:1;animation:draw 1.0s {EASE} backwards}}.af{{animation:fade .6s {EASE} .9s backwards}}"
     label = "Monthly contributions: " + ", ".join(f"{k} {v}" for k, v in data) + " (current month to date)"
     return svg(W, H+12, body, label, th, css)
@@ -856,19 +884,21 @@ def counter(x, y, value, th):
     return frames + text(x, y, f"{value:,}", 48, th["accent"], weight=700, anchor="middle", extra=f' class="fin" style="animation-delay:{200+len(steps)*45}ms"')
 
 def tiles(d, W, th):
+    narrow = W < 600
+    note_sz = 22 if narrow else 18
     has = bool(d["days"])
     window = year_window(d["days"])[1]
     items = [(year_total(d["days"]), ["Contributions"], "last 52 weeks"),
              (d["repos"], ["Public", "repositories"], "owned, no forks"),
              (streaks(window)[1], ["Longest streak"], "days, last 52 weeks")]
-    cols = 1 if W < 600 else 3
+    cols = 1 if narrow else 3
     w = (W - 24*(cols-1)) / cols
     body = ""
     for i, (v, title, note) in enumerate(items):
         x, y = (i % cols)*(w+24), (i//cols)*(184+24)
         cx = x + w/2
-        t = card(x, y, w, 184, th, i) + (counter(cx, y+80, v, th) if has else text(cx, y+80, "—", 48, th["accent"], weight=700, anchor="middle"))
-        t += text(cx, y+122, " ".join(title), 20, th["text"], weight=600, anchor="middle") + text(cx, y+152, note, 18, th["secondary"], anchor="middle")
+        t = card(x, y, w, 184, th, i) + (counter(cx, y+78, v, th) if has else text(cx, y+78, "—", 48, th["accent"], weight=700, anchor="middle"))
+        t += text(cx, y+122, " ".join(title), 26, th["text"], weight=600, anchor="middle") + text(cx, y+154, note, note_sz, th["secondary"], anchor="middle")
         body += rise(t, i)
     rows = math.ceil(3/cols)
     css = ".n{opacity:0;animation:n 45ms steps(1,end)}@keyframes n{0%,100%{opacity:1}}.fin{animation:fade 1ms backwards}"
@@ -876,11 +906,12 @@ def tiles(d, W, th):
     return svg(W, rows*208 - 12, body, label, th, css)
 
 def footer(d, W, th):
+    narrow = W < 600
     wave = lambda y: f"M-{W} {y}" + f"q{W/4} -16 {W/2} 0" + f"t{W/2} 0"*5 + f"V240H-{W}Z"
     updated = f"Last updated {dt.date.fromisoformat(d['updated']):%d %B %Y}" if d.get("updated") else "Awaiting first data run"
     under = f'<path class="wv" d="{wave(116)}" fill="{th["raised"]}" opacity=".85"/><path class="wv two" d="{wave(134)}" fill="{th["grid"]}" opacity=".35"/>'
     body = (card(0, 0, W, 184, th, under=under) + text(W/2, 74, "Build. Break. Rebuild.", 32, th["text"], weight=700, italic=True, anchor="middle", serif=True)
-            + text(W/2, 158, updated, 18, th["secondary"], anchor="middle"))
+            + text(W/2, 158, updated, 22 if narrow else 18, th["secondary"], anchor="middle"))
     css = f".wv{{animation:wv 24s linear infinite}}.two{{animation-duration:32s}}@keyframes wv{{to{{transform:translateX({W}px)}}}}"
     return svg(W, 196, body, f"Build. Break. Rebuild. {updated}", th, css)
 
